@@ -1,36 +1,35 @@
-import os
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
+import sys
+from src.cli import exibir_resumo, ler_texto_entrada
+from src.config import carregar_configuracao
+from src.exceptions import ResumidorError
+from src.llm_service import gerar_resumo
 
 
-def main() -> None:
-    load_dotenv()
+def main() -> int:
+    try:
+        # Carrega e valida as configurações e credenciais
+        config = carregar_configuracao()
 
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        print("Erro: defina a variavel de ambiente GEMINI_API_KEY antes de executar.")
-        return
+        # Lê e valida o texto de entrada do usuário
+        texto = ler_texto_entrada()
 
-    texto = input("Cole o texto de estudo para resumir:\n").strip()
-    if not texto:
-        print("Aviso: entrada vazia. Informe um texto para gerar o resumo.")
-        return
+        # Envia o texto ao modelo e obtém o resumo tratado
+        resumo = gerar_resumo(texto, config)
 
-    prompt = f"""Resuma o texto de estudo a seguir em topicos curtos e objetivos: {texto}"""
+        # Exibe o resumo no terminal
+        exibir_resumo(resumo)
 
-    client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            max_output_tokens=int(os.getenv("MAX_OUTPUT_TOKENS", "300")),
-        ),
-    )
-
-    print("\n\tResumo em Topicos")
-    print(response.text or "Nenhuma resposta textual foi retornada.")
+        return 0
+    except ResumidorError as exc:
+        # Captura qualquer erro esperado da aplicação e mostra o aviso
+        print(f"\n[Aviso] {exc}")
+        
+        return 1
+    except KeyboardInterrupt:
+        # Trata interrupção feita pelo o usuário
+        print("\n[Aviso] Execucao cancelada pelo usuario.")
+        return 130
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
